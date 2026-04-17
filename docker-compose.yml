@@ -1,0 +1,74 @@
+services:
+
+  keyvault:
+    build: ./keyvault-emulator
+    container_name: local-keyvault
+    ports:
+      - "8200:8200"
+    volumes:
+      - ./keyvault-emulator/secrets.json:/app/secrets.json
+    networks:
+      - logicapp-net
+
+  proxy:
+    build: ./proxy
+    container_name: local-connector-proxy
+    ports:
+      - "7071:7071"
+    environment:
+      - VAULT_URL=http://keyvault:8200
+      - CONFIG_PATH=/app/connector-config.json
+    volumes:
+      - ./connector-config.json:/app/connector-config.json
+    depends_on:
+      - keyvault
+    networks:
+      - logicapp-net
+
+  ui:
+    build: ./ui
+    container_name: local-dev-ui
+    ports:
+      - "3000:3000"
+    environment:
+      - PROXY_URL=http://proxy:7071
+      - VAULT_URL=http://keyvault:8200
+    depends_on:
+      - proxy
+      - keyvault
+    networks:
+      - logicapp-net
+
+  azurite:
+    image: mcr.microsoft.com/azure-storage/azurite
+    container_name: local-azurite
+    ports:
+      - "10000:10000"
+      - "10001:10001"
+      - "10002:10002"
+    networks:
+      - logicapp-net
+
+  logicapp:
+    image: mcr.microsoft.com/azure-functions/node:4-node20
+    container_name: local-logicapp
+    profiles: [testing]
+    ports:
+      - "8080:80"
+    environment:
+      - AzureWebJobsStorage=DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OGLodpIDyIHExHBsNzLyIcQNznQ1X5DXG;BlobEndpoint=http://azurite:10000/devstoreaccount1;
+      - WEBSITE_HOSTNAME=localhost:8080
+      - CONNECTOR_ENDPOINT=http://proxy:7071
+      - KEYVAULT_ENDPOINT=http://keyvault:8200
+    volumes:
+      - ./logic-app-sample:/home/site/wwwroot
+    depends_on:
+      - azurite
+      - proxy
+      - keyvault
+    networks:
+      - logicapp-net
+
+networks:
+  logicapp-net:
+    driver: bridge

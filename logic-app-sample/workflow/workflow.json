@@ -1,0 +1,27 @@
+{
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "actions": {
+      "Get_Secret": {
+        "type": "Http",
+        "inputs": {
+          "method": "POST",
+          "uri": "http://proxy:7071/connector/keyvault/getSecret",
+          "body": { "secretName": "aws-credentials" }
+        }
+      },
+      "Send_SQS_Message": {
+        "type": "Http",
+        "inputs": {
+          "method": "POST",
+          "uri": "http://proxy:7071/connector/aws-sqs/sendMessage",
+          "body": { "message": { "event": "order-placed", "orderId": "12345" } }
+        },
+        "runAfter": { "Get_Secret": ["Succeeded"] }
+      }
+    },
+    "triggers": {
+      "manual": { "type": "Request", "kind": "Http" }
+    }
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "connectors": {
+    "keyvault": {
+      "mode": "mock",
+      "mockResponses": {
+        "getSecret": {
+          "value": "mock-secret-value-123",
+          "id": "https://local-vault/secrets/my-secret/1",
+          "attributes": {
+            "enabled": true
+          }
+        }
+      }
+    },
+    "aws-sqs": {
+      "mode": "mock",
+      "mockResponses": {
+        "sendMessage": {
+          "MessageId": "mock-message-id-abc123",
+          "MD5OfMessageBody": "mock-md5"
+        },
+        "receiveMessage": {
+          "Messages": [
+            {
+              "MessageId": "mock-recv-id-001",
+              "ReceiptHandle": "mock-receipt-handle",
+              "Body": "{\"event\": \"mock-event\", \"data\": {\"key\": \"value\"}}",
+              "Attributes": {}
+            }
+          ]
+        }
+      },
+      "real": {
+        "region": "us-east-1",
+        "queueUrl": "https://sqs.us-east-1.amazonaws.com/123456789/my-queue",
+        "credentialsSecret": "aws-credentials"
+      }
+    },
+    "aws-s3": {
+      "mode": "mock",
+      "mockResponses": {
+        "getObject": {
+          "Body": "bW9jay1maWxlLWNvbnRlbnQ=",
+          "ContentType": "application/octet-stream",
+          "ContentLength": 18
+        },
+        "putObject": {
+          "ETag": "\"mock-etag-abc123\""
+        },
+        "deleteObject": {}
+      },
+      "real": {
+        "region": "us-east-1",
+        "bucket": "my-bucket",
+        "credentialsSecret": "aws-credentials"
+      }
+    },
+    "aws-eventbridge": {
+      "mode": "mock",
+      "mockResponses": {
+        "putEvents": {
+          "FailedEntryCount": 0,
+          "Entries": [
+            {
+              "EventId": "mock-event-id-001"
+            }
+          ]
+        }
+      },
+      "real": {
+        "region": "us-east-1",
+        "eventBusName": "default",
+        "credentialsSecret": "aws-credentials"
+      }
+    },
+    "salesforce": {
+      "mode": "mock",
+      "mockResponses": {
+        "query": {
+          "totalSize": 1,
+          "done": true,
+          "records": [
+            {
+              "Id": "001MOCK0000000001",
+              "Name": "Mock Account",
+              "Type": "Customer"
+            }
+          ]
+        },
+        "createRecord": {
+          "id": "001MOCK0000000002",
+          "success": true,
+          "errors": []
+        },
+        "updateRecord": {
+          "success": true
+        },
+        "deleteRecord": {
+          "success": true
+        }
+      },
+      "real": {
+        "instanceUrl": "https://your-org.salesforce.com",
+        "credentialsSecret": "salesforce-credentials"
+      }
+    },
+    "send-email": {
+      "mode": "mock",
+      "provider": "office365",
+      "mockResponses": {
+        "sendEmail": {
+          "id": "mock-email-id-001",
+          "status": "queued",
+          "message": "Email captured by mock — check Dev UI to inspect"
+        }
+      },
+      "real": {
+        "provider": "office365",
+        "credentialsSecret": "office365-credentials"
+      }
+    }
+  }
+}

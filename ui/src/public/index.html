@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Logic App Local Dev</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #1a1a1a; }
+    header { background: #fff; border-bottom: 1px solid #e0e0e0; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+    header h1 { font-size: 16px; font-weight: 600; }
+    header span { font-size: 12px; color: #666; background: #f0f0f0; padding: 2px 8px; border-radius: 4px; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 24px; }
+    h2 { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-bottom: 32px; }
+    .card { background: #fff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 16px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .card-name { font-weight: 600; font-size: 14px; }
+    .badge { font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+    .badge-mock { background: #fff3cd; color: #856404; }
+    .badge-real { background: #d1e7dd; color: #0a3622; }
+    .card-sub { font-size: 12px; color: #888; margin-bottom: 10px; }
+    .btn { font-size: 12px; padding: 5px 12px; border: 1px solid #ccc; border-radius: 4px; cursor: pointer; background: #fff; }
+    .btn:hover { background: #f0f0f0; }
+    .btn-primary { background: #0d6efd; color: #fff; border-color: #0d6efd; }
+    .btn-primary:hover { background: #0b5ed7; }
+    .btn-sm { font-size: 11px; padding: 3px 8px; }
+    .log-table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; border: 1px solid #e0e0e0; font-size: 13px; }
+    .log-table th { background: #f8f8f8; padding: 8px 12px; text-align: left; font-weight: 600; border-bottom: 1px solid #e0e0e0; }
+    .log-table td { padding: 8px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+    .log-table tr:last-child td { border-bottom: none; }
+    .mode-mock { color: #856404; }
+    .mode-real { color: #0a3622; }
+    .status-ok { color: #198754; }
+    .status-err { color: #dc3545; }
+    pre { font-size: 11px; background: #f8f8f8; padding: 6px 8px; border-radius: 4px; overflow: auto; max-height: 80px; white-space: pre-wrap; }
+
+    /* Modal */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+    .overlay.open { display: flex; }
+    .modal { background: #fff; border-radius: 10px; padding: 24px; width: 480px; max-width: 95vw; max-height: 90vh; overflow-y: auto; }
+    .modal h3 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+    .modal .sub { font-size: 12px; color: #666; margin-bottom: 20px; }
+    .modal-actions { display: flex; gap: 8px; margin-bottom: 20px; }
+    .option-btn { flex: 1; padding: 10px; border: 2px solid #e0e0e0; border-radius: 6px; cursor: pointer; background: #fff; font-size: 13px; font-weight: 500; text-align: center; }
+    .option-btn.selected { border-color: #0d6efd; background: #f0f5ff; color: #0d6efd; }
+    .fields-section { display: none; }
+    .fields-section.visible { display: block; }
+    .field-row { display: grid; grid-template-columns: 1fr 2fr auto; gap: 6px; align-items: center; margin-bottom: 6px; }
+    .field-row input { padding: 6px 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; font-family: monospace; width: 100%; }
+    .field-row input[readonly] { background: #f8f8f8; color: #444; }
+    .add-field-btn { font-size: 12px; color: #0d6efd; background: none; border: none; cursor: pointer; margin-bottom: 12px; }
+    .modal-footer { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; border-top: 1px solid #e0e0e0; padding-top: 16px; }
+    .remove-field { background: none; border: none; color: #dc3545; cursor: pointer; font-size: 14px; padding: 0 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div style="display:flex;align-items:center;gap:12px">
+      <h1>Logic App Local Dev</h1>
+      <span>Connector Dashboard</span>
+    </div>
+    <button class="btn btn-primary btn-sm" onclick="openAddSecret()">+ Add Secret</button>
+  </header>
+  <main>
+    <h2>Connectors</h2>
+    <div class="grid" id="connectors"></div>
+
+    <h2>Request Log</h2>
+    <button class="btn btn-sm" onclick="loadLogs()" style="margin-bottom:12px">Refresh logs</button>
+    <table class="log-table">
+      <thead><tr><th>Time</th><th>Connector</th><th>Action</th><th>Mode</th><th>Status</th><th>Response</th></tr></thead>
+      <tbody id="log-body"></tbody>
+    </table>
+  </main>
+
+  <!-- Switch to Real modal -->
+  <div class="overlay" id="switch-modal">
+    <div class="modal">
+      <h3 id="modal-title">Switch connector to real</h3>
+      <p class="sub" id="modal-sub"></p>
+
+      <div class="modal-actions">
+        <button class="option-btn selected" id="opt-existing" onclick="selectOption('existing')">Use existing credentials</button>
+        <button class="option-btn" id="opt-update" onclick="selectOption('update')">Update credentials</button>
+      </div>
+
+      <div class="fields-section" id="cred-fields">
+        <div id="field-rows"></div>
+        <button class="add-field-btn" onclick="addFieldRow()">+ Add field</button>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="confirmSwitch()">Switch to Real</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Secret modal -->
+  <div class="overlay" id="add-modal">
+    <div class="modal">
+      <h3>Add / Override Secret</h3>
+      <p class="sub">Choose a secret name and set its key-value fields.</p>
+
+      <label style="font-size:12px;font-weight:600;display:block;margin-bottom:4px">Secret name</label>
+      <input type="text" id="new-secret-name" placeholder="e.g. aws-credentials" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:4px;font-size:13px;font-family:monospace;margin-bottom:14px">
+
+      <label style="font-size:12px;font-weight:600;display:block;margin-bottom:6px">Fields</label>
+      <div id="add-field-rows"></div>
+      <button class="add-field-btn" onclick="addNewFieldRow()">+ Add field</button>
+
+      <div class="modal-footer">
+        <button class="btn" onclick="closeAddModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveNewSecret()">Save Secret</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PROXY = "http://localhost:7071";
+    const VAULT = "http://localhost:8200";
+
+    let currentConnector = null;
+    let currentSecretName = null;
+    let selectedOption = "existing";
+
+    // ── Connectors ────────────────────────────────────────────────────────────
+
+    async function loadConnectors() {
+      const el = document.getElementById("connectors");
+      try {
+        const res = await fetch(`${PROXY}/api/config`);
+        const config = await res.json();
+        el.innerHTML = "";
+        for (const [name, cfg] of Object.entries(config.connectors)) {
+          const card = document.createElement("div");
+          card.className = "card";
+          const isMock = cfg.mode === "mock";
+          card.innerHTML = `
+            <div class="card-header">
+              <span class="card-name">${name}</span>
+              <span class="badge badge-${cfg.mode}">${cfg.mode}</span>
+            </div>
+            <div class="card-sub">
+              ${isMock ? "Returning configured mock response" : `Real — secret: ${cfg.real?.credentialsSecret || "n/a"}`}
+            </div>
+            <button class="btn" onclick="${isMock ? `openSwitchModal('${name}','${cfg.real?.credentialsSecret||''}')` : `toggleMock('${name}')`}">
+              Switch to ${isMock ? "real" : "mock"}
+            </button>
+          `;
+          el.appendChild(card);
+        }
+      } catch (err) {
+        el.innerHTML = `<div style="color:#dc3545;padding:12px;background:#fff;border-radius:8px;border:1px solid #f5c2c7">
+          Cannot reach proxy at ${PROXY}<br><small>${err.message}</small>
+        </div>`;
+      }
+    }
+
+    async function toggleMock(name) {
+      await fetch(`${PROXY}/api/config/toggle/${name}`, { method: "POST" });
+      loadConnectors();
+    }
+
+    // ── Switch-to-real modal ──────────────────────────────────────────────────
+
+    async function openSwitchModal(connectorName, secretName) {
+      currentConnector = connectorName;
+      currentSecretName = secretName;
+      selectedOption = "existing";
+
+      document.getElementById("modal-title").textContent = `Switch "${connectorName}" to real`;
+      document.getElementById("modal-sub").textContent = secretName
+        ? `Credentials secret: ${secretName}`
+        : "No credential secret configured for this connector.";
+
+      document.getElementById("opt-existing").classList.add("selected");
+      document.getElementById("opt-update").classList.remove("selected");
+      document.getElementById("cred-fields").classList.remove("visible");
+
+      // Pre-load existing fields
+      await loadFieldsForSecret(secretName, "field-rows");
+
+      document.getElementById("switch-modal").classList.add("open");
+    }
+
+    function selectOption(opt) {
+      selectedOption = opt;
+      document.getElementById("opt-existing").classList.toggle("selected", opt === "existing");
+      document.getElementById("opt-update").classList.toggle("selected", opt === "update");
+      document.getElementById("cred-fields").classList.toggle("visible", opt === "update");
+    }
+
+    async function confirmSwitch() {
+      if (selectedOption === "update") {
+        const saved = await saveFieldsForSecret(currentSecretName, "field-rows");
+        if (!saved) return;
+      }
+      await fetch(`${PROXY}/api/config/toggle/${currentConnector}`, { method: "POST" });
+      closeModal();
+      loadConnectors();
+    }
+
+    function closeModal() {
+      document.getElementById("switch-modal").classList.remove("open");
+      currentConnector = null;
+      currentSecretName = null;
+    }
+
+    // ── Add Secret modal ──────────────────────────────────────────────────────
+
+    function openAddSecret() {
+      document.getElementById("new-secret-name").value = "";
+      document.getElementById("add-field-rows").innerHTML = "";
+      addNewFieldRow();
+      document.getElementById("add-modal").classList.add("open");
+    }
+
+    function closeAddModal() {
+      document.getElementById("add-modal").classList.remove("open");
+    }
+
+    function addNewFieldRow(key = "", value = "") {
+      addFieldRowTo("add-field-rows", key, value);
+    }
+
+    async function saveNewSecret() {
+      const name = document.getElementById("new-secret-name").value.trim();
+      if (!name) { alert("Secret name is required."); return; }
+      await saveFieldsForSecret(name, "add-field-rows");
+      closeAddModal();
+    }
+
+    // ── Shared field helpers ──────────────────────────────────────────────────
+
+    async function loadFieldsForSecret(secretName, containerId) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = "";
+      if (!secretName) { addFieldRowTo(containerId); return; }
+      try {
+        const res = await fetch(`${VAULT}/secrets/${secretName}`);
+        if (!res.ok) { addFieldRowTo(containerId); return; }
+        const data = await res.json();
+        let fields = {};
+        try { fields = JSON.parse(data.value); } catch { fields = { value: data.value }; }
+        for (const [k, v] of Object.entries(fields)) addFieldRowTo(containerId, k, v);
+        if (Object.keys(fields).length === 0) addFieldRowTo(containerId);
+      } catch { addFieldRowTo(containerId); }
+    }
+
+    function addFieldRowTo(containerId, key = "", value = "") {
+      const container = document.getElementById(containerId);
+      const row = document.createElement("div");
+      row.className = "field-row";
+      row.innerHTML = `
+        <input type="text" placeholder="key" value="${key}" />
+        <input type="text" placeholder="value" value="${value}" />
+        <button class="remove-field" onclick="this.closest('.field-row').remove()">✕</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function addFieldRow() { addFieldRowTo("field-rows"); }
+
+    async function saveFieldsForSecret(secretName, containerId) {
+      const rows = document.querySelectorAll(`#${containerId} .field-row`);
+      const fields = {};
+      for (const row of rows) {
+        const inputs = row.querySelectorAll("input");
+        const k = inputs[0].value.trim();
+        const v = inputs[1].value.trim();
+        if (k) fields[k] = v;
+      }
+      const res = await fetch(`${VAULT}/secrets/${secretName}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ value: JSON.stringify(fields) })
+      });
+      return res.ok;
+    }
+
+    // ── Logs ──────────────────────────────────────────────────────────────────
+
+    async function loadLogs() {
+      try {
+        const res = await fetch(`${PROXY}/api/logs`);
+        const logs = await res.json();
+        const tbody = document.getElementById("log-body");
+        tbody.innerHTML = "";
+        for (const log of logs) {
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>${new Date(log.timestamp).toLocaleTimeString()}</td>
+            <td>${log.connector}</td>
+            <td>${log.action}</td>
+            <td class="mode-${log.mode}">${log.mode}</td>
+            <td class="${log.error ? "status-err" : "status-ok"}">${log.error ? "error" : "ok"}</td>
+            <td><pre>${JSON.stringify(log.error || log.response, null, 2)}</pre></td>
+          `;
+          tbody.appendChild(tr);
+        }
+        if (!logs.length) tbody.innerHTML = "<tr><td colspan='6' style='color:#888;padding:16px'>No requests yet</td></tr>";
+      } catch { /* proxy not ready */ }
+    }
+
+    // Close modals on overlay click
+    document.getElementById("switch-modal").addEventListener("click", e => { if (e.target === e.currentTarget) closeModal(); });
+    document.getElementById("add-modal").addEventListener("click", e => { if (e.target === e.currentTarget) closeAddModal(); });
+
+    loadConnectors();
+    loadLogs();
+    setInterval(loadLogs, 5000);
+  </script>
+</body>
+</html>
